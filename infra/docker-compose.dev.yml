@@ -1,0 +1,50 @@
+# Local development environment: PostgreSQL, API (auto-reload) and background worker.
+# The front end runs on the host with `npm run dev` (see README.md).
+# Use it through the Makefile (`make dev`), which passes the root .env file.
+
+name: orchidee-dev
+
+x-api-image: &api-image
+  build:
+    context: ../backend
+    target: dev
+  image: orchidee-api:dev
+  env_file: ../.env
+  # Host user id: files written in the mounted code (schema, ruff format) stay yours.
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+  volumes:
+    - ../backend:/app
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17.12-trixie
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready --username "$${POSTGRES_USER}" --dbname "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  api:
+    <<: *api-image
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+    # Loopback only: the API is not reachable from the local network.
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  worker:
+    <<: *api-image
+    # django-q2 does not reload on code changes: `docker compose restart worker`.
+    command: ["python", "manage.py", "qcluster"]
+
+volumes:
+  postgres-data:
