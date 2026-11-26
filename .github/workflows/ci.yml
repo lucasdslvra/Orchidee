@@ -1,9 +1,12 @@
-name: CI
+name: CI-Merge
 
+# Pre-merge checks: every pull request must pass them before it is merged.
+# Also re-run on the long-lived branches after a merge, and called by the Release workflow.
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [develop, main]
+  workflow_call:
 
 permissions:
   contents: read
