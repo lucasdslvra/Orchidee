@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info:
+  title: API L'Orchidée
+  version: 1.0.0
+  description: API privée de l'application de l'association L'Orchidée.
+paths:
+  /api/v1/health/:
+    get:
+      operationId: health_retrieve
+      summary: État de l'API
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+          description: ''
+components:
+  schemas:
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+      - status

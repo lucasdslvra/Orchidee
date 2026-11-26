@@ -1,0 +1,47 @@
+[project]
+name = "orchidee-api"
+version = "0.1.0"
+description = "API de l'application L'Orchidée"
+requires-python = "==3.12.*"
+dependencies = [
+    "django==5.2.19",
+    "django-environ==0.14.0",
+    "django-q2==1.11.1",
+    "djangorestframework==3.18.3",
+    "drf-spectacular==0.30.0",
+    "drf-spectacular-sidecar==2026.10.1",
+    "gunicorn==26.2.0",
+    "psycopg[binary]==3.3.8",
+]
+
+[dependency-groups]
+dev = [
+    "pip-audit==2.10.1",
+    "pytest==9.2.0",
+    "pytest-django==4.14.0",
+    "ruff==0.17.4",
+]
+
+[tool.uv]
+# The API is an application, not a library: nothing to build or install.
+package = false
+# Supply-chain guard: only resolve releases published more than two weeks ago,
+# transitive dependencies included.
+exclude-newer = "2 weeks"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+# E/W/F : erreurs de base, I : tri des imports, B : bugs courants,
+# UP : syntaxe moderne, N : nommage, DJ : bonnes pratiques Django, S : sécurité
+select = ["E", "W", "F", "I", "B", "UP", "N", "DJ", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101"]  # assert autorisé dans les tests
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+addopts = ["--strict-markers", "--strict-config"]
