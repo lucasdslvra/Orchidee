@@ -1,0 +1,107 @@
+name: Release
+
+# Release flow (README.md, "Release"; skeleton: nothing is deployed yet):
+#   work is squash-merged into develop, then develop is merged into main (merge commit).
+#   tag vX.Y.Z-rc.N on a commit of main   -> checks + build, then deployment to staging (recette)
+#   release/vX.Y.Z created from the last validated rc commit
+#     push on release/vX.Y.Z              -> checks + build
+#   tag vX.Y.Z on release/vX.Y.Z, on the same commit as one of its rc tags
+#                                         -> checks + build, then deployment to production
+#   urgent fix: release/vX.Y.Z created from production tag vX.Y.(Z-1); its rc tags are put
+#   on that branch instead of main.
+# The rules are enforced by .github/scripts/check-release-ref.sh.
+on:
+  push:
+    branches: ["release/**"]
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+"
+
+permissions:
+  contents: read
+
+# Never cancel a release run halfway: runs for the same ref wait for each other.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Read and check the version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      stage: ${{ steps.read.outputs.stage }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: read
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: bash .github/scripts/check-release-ref.sh
+
+  verify:
+    name: Checks
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  build:
+    name: Build release artefacts
+    needs: [version, verify]
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: API image
+        run: |
+          docker build --target prod \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "orchidee-api:$VERSION" backend
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Front-end build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      # Publishing the artefacts (image registry, front bundle) is decided at the infra step.
+
+  deploy-recette:
+    name: Deploy to staging (recette)
+    needs: [version, build]
+    if: needs.version.outputs.stage == 'recette'
+    runs-on: ubuntu-24.04
+    environment: recette
+    steps:
+      - name: Not implemented yet
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          echo "::warning::Staging deployment is not implemented yet: $VERSION was NOT deployed."
+          echo "Version $VERSION built and checked. Staging deployment not implemented yet (infra step): nothing was deployed." >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-production:
+    name: Deploy to production
+    needs: [version, build]
+    if: needs.version.outputs.stage == 'production'
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - name: Not implemented yet
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          echo "::warning::Production deployment is not implemented yet: $VERSION was NOT deployed."
+          echo "Version $VERSION built and checked. Production deployment not implemented yet (infra step): nothing was deployed." >> "$GITHUB_STEP_SUMMARY"
