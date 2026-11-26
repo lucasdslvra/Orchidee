@@ -1,0 +1,13 @@
+# Propriétaires du code : GitHub demande leur relecture sur les pull requests
+# qui touchent les chemins ci-dessous. La dernière règle qui correspond l'emporte.
+#
+# À compléter par l'équipe : remplacer les placeholders par des comptes
+# (`@utilisateur`) ou des équipes (`@organisation/equipe`) GitHub, puis
+# décommenter les lignes.
+#
+# *                   @<lead-dev>
+# /backend/           @<equipe-back>
+# /frontend/          @<equipe-front>
+# /infra/             @<lead-dev> @<moe>
+# /.github/           @<lead-dev>
+# /CONVENTIONS.md     @<lead-dev> @<moe>

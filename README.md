@@ -1,0 +1,148 @@
+# L'Orchidée
+
+Application web privée (PWA) de l'association L'Orchidée, qui réalise les rêves d'enfants malades. Elle gère les personnes, les projets, les commissions, les frais, les adhésions et dons, la communication et le pilotage.
+
+L'application traite des **données personnelles de mineurs**. Avant toute contribution, lisez [CONVENTIONS.md](CONVENTIONS.md), en particulier la section 6 (sécurité et confidentialité) : aucun secret, aucune donnée réelle dans le dépôt, même pour une capture.
+
+> **État actuel : étape 1, socle technique.** L'API et le front démarrent et communiquent ; aucune fonctionnalité métier n'est encore développée.
+
+## Organisation du dépôt
+
+| Dossier | Contenu |
+| --- | --- |
+| [`backend/`](backend/) | API Django 5.2 + Django REST Framework, tâches de fond django-q2 |
+| [`frontend/`](frontend/) | Application React (Vite, JavaScript), Mantine, TanStack Query, PWA |
+| [`infra/`](infra/) | Docker Compose de développement (la production viendra plus tard) |
+| [`docs/`](docs/) | Documentation technique et décisions d'architecture |
+| [`.github/`](.github/) | Intégration continue, modèle de pull request, CODEOWNERS |
+
+## Prérequis
+
+| Outil | Version | Rôle |
+| --- | --- | --- |
+| Git | récente | Récupérer le code |
+| Docker et Docker Compose v2 | Docker Engine 24 ou plus, ou Docker Desktop | PostgreSQL, API et worker |
+| **Node.js** | **24** (version exacte dans [`.nvmrc`](.nvmrc)) | Front-end |
+| make | GNU Make | Commandes communes |
+
+Python n'est **pas** nécessaire sur la machine : les commandes du back-end s'exécutent dans le conteneur de l'API.
+
+### Installer Node 24 avec nvm
+
+**Node 24 est requis** : l'installation des dépendances du front échoue avec une autre version (`engine-strict`). Le fichier `.nvmrc` à la racine fixe la version exacte.
+
+1. Installez [nvm](https://github.com/nvm-sh/nvm#installing-and-updating) si ce n'est pas déjà fait, puis ouvrez un nouveau terminal.
+2. À la racine du dépôt :
+
+   ```bash
+   nvm install   # lit .nvmrc et installe la version indiquée
+   nvm use       # active cette version dans le terminal courant
+   node --version
+   ```
+
+Pensez à refaire `nvm use` dans chaque nouveau terminal (ou configurez votre shell pour le faire automatiquement à l'entrée du dossier).
+
+### Selon votre système
+
+- **Linux** : installez Docker Engine et le plugin Compose depuis la [documentation Docker](https://docs.docker.com/engine/install/), puis ajoutez votre utilisateur au groupe `docker` (ou utilisez Docker Desktop).
+- **macOS** : installez [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/). `make` et `git` sont fournis par les outils en ligne de commande Xcode (`xcode-select --install`).
+- **Windows** : travaillez **dans WSL 2** (Ubuntu conseillé).
+  1. Installez WSL 2 (`wsl --install` dans PowerShell en administrateur), puis Docker Desktop avec l'intégration WSL activée pour votre distribution.
+  2. Dans le terminal Ubuntu : `sudo apt install make git`, puis nvm et Node 24 comme ci-dessus.
+  3. **Clonez le dépôt dans le système de fichiers Linux** (par exemple `~/projets/`), pas dans `/mnt/c/` : le rechargement automatique et les performances en dépendent.
+
+## Installation
+
+```bash
+git clone <url-du-depot> orchidee
+cd orchidee
+cp .env.example .env     # valeurs de développement, à ne jamais committer
+nvm install && nvm use   # Node 24
+make install             # construit les images Docker et installe les dépendances du front
+```
+
+Le fichier `.env` créé convient tel quel au développement local. Chaque variable est expliquée dans [`.env.example`](.env.example).
+
+## Lancement
+
+```bash
+make dev
+```
+
+Cette commande :
+
+1. construit l'image de l'API si besoin ;
+2. démarre PostgreSQL et attend qu'il soit prêt ;
+3. applique les migrations ;
+4. démarre l'API (rechargement automatique) et le worker de tâches de fond en arrière-plan ;
+5. lance le serveur de développement du front au premier plan.
+
+| Adresse | Contenu |
+| --- | --- |
+| <http://localhost:5173/> | Application (la page d'accueil affiche « API OK ») |
+| <http://localhost:8000/api/v1/health/> | État de l'API |
+| <http://localhost:8000/api/v1/docs/> | Documentation interactive de l'API (Swagger, développement uniquement) |
+| <http://localhost:8000/admin/> | Administration Django |
+
+En développement, le front appelle l'API via le proxy de Vite (`/api` → `http://127.0.0.1:8000`) : front et API partagent la même origine.
+
+`Ctrl+C` arrête le front ; les conteneurs continuent de tourner. Pour les arrêter : `make down` (les données de la base sont conservées dans un volume Docker).
+
+Le worker ne se recharge pas tout seul quand le code change : `docker compose --env-file .env -f infra/docker-compose.dev.yml restart worker`.
+
+Pour accéder à l'administration, créez un compte local (identifiants fictifs) :
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.dev.yml run --rm api python manage.py createsuperuser
+```
+
+## Commandes
+
+| Commande | Effet |
+| --- | --- |
+| `make help` | Liste les commandes |
+| `make install` | Construit les images et installe les dépendances du front |
+| `make dev` | Lance l'environnement de développement complet |
+| `make down` | Arrête les conteneurs de développement |
+| `make logs` | Affiche les journaux des conteneurs |
+| `make lint` | Contrôle du style : ruff, ESLint, Prettier, types de l'API (`tsc`) |
+| `make format` | Formate le code : ruff, Prettier |
+| `make test` | Tests : pytest, Vitest |
+| `make schema` | Régénère le schéma OpenAPI (`backend/openapi.yaml`) et le client du front |
+| `make audit` | Audit des dépendances : pip-audit, npm audit |
+
+Après tout changement de l'API, lancez `make schema` et committez `backend/openapi.yaml` et `frontend/src/api/generated/` dans la même pull request : la CI échoue sinon.
+
+## Dépendances
+
+- **Back-end** : déclarées avec des versions exactes dans [`backend/pyproject.toml`](backend/pyproject.toml), verrouillées dans `backend/uv.lock` par [uv](https://docs.astral.sh/uv/). uv ne retient que des versions publiées depuis plus de deux semaines (`exclude-newer`).
+- **Front-end** : versions exactes dans [`frontend/package.json`](frontend/package.json), verrouillées dans `frontend/package-lock.json`.
+
+Toute dépendance ajoutée est justifiée dans la pull request et doit passer l'audit de la CI.
+
+### Outils locaux facultatifs
+
+Pour que votre éditeur (autocomplétion, ruff) utilise l'environnement Python du back-end, installez [uv](https://docs.astral.sh/uv/getting-started/installation/) puis lancez `cd backend && uv sync`. uv télécharge lui-même Python 3.12 dans `backend/.venv`.
+
+## Intégration continue
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) lance sur chaque pull request :
+
+- **Back-end**, si `backend/` change : ruff, pytest (avec PostgreSQL), contrôle des réglages de production (`check --deploy`), migrations manquantes, pip-audit, construction de l'image Docker de l'API ;
+- **Front-end**, si `frontend/` change : ESLint, Prettier, types de l'API, Vitest, build, npm audit ;
+- **Toujours** : vérification que le schéma OpenAPI et le client généré sont à jour.
+
+Le job **CI OK** regroupe tous les résultats : c'est le contrôle à rendre obligatoire dans la protection de la branche `main`.
+
+## Dépannage
+
+- **`Missing .env file`** : lancez `cp .env.example .env`.
+- **`EBADENGINE` pendant `npm ci`** : la version de Node n'est pas la bonne ; lancez `nvm use` à la racine du dépôt.
+- **Port 8000 ou 5173 déjà utilisé** : arrêtez le service qui l'occupe, ou un ancien `make dev` resté ouvert.
+- **Fichiers appartenant à `root` dans `backend/`** : les conteneurs utilisent votre identifiant (`HOST_UID`, fourni par le Makefile). Lancez les commandes Docker via `make` plutôt qu'à la main.
+
+## Documentation
+
+- [CONVENTIONS.md](CONVENTIONS.md) : règles de code, de Git et de sécurité
+- [docs/](docs/) : documentation technique et décisions d'architecture
+- [infra/README.md](infra/README.md) : environnement de développement et production à venir
