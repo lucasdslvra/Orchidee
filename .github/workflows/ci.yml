@@ -1,0 +1,265 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Placeholder values for the throwaway CI database: never real credentials.
+  POSTGRES_DB: orchidee
+  POSTGRES_USER: orchidee
+  POSTGRES_PASSWORD: ci-only-password
+  POSTGRES_HOST: localhost
+  POSTGRES_PORT: "5432"
+  # Backend Makefile targets run natively with uv instead of Docker.
+  BACKEND_RUN: cd backend && uv run --frozen
+  UV_VERSION: "0.13.7"
+
+# Third-party actions are pinned to a commit SHA (supply-chain safety); the tag is in the comment.
+
+jobs:
+  changes:
+    name: Detect changed folders
+    runs-on: ubuntu-24.04
+    outputs:
+      backend: ${{ steps.diff.outputs.backend }}
+      frontend: ${{ steps.diff.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: diff
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # HEAD is the merge commit of the pull request; its first parent is the base branch.
+          changed="$(git diff --name-only HEAD^1 HEAD)"
+          echo "$changed"
+          shared='^(Makefile|\.github/workflows/)'
+          backend=false
+          frontend=false
+          if echo "$changed" | grep -qE "^backend/|$shared"; then backend=true; fi
+          if echo "$changed" | grep -qE "^frontend/|^\.nvmrc$|$shared"; then frontend=true; fi
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+
+  backend:
+    name: Backend — ruff, pytest, deployment checks
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17.12-trixie
+        env:
+          POSTGRES_DB: orchidee
+          POSTGRES_USER: orchidee
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready --username orchidee --dbname orchidee"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install dependencies
+        working-directory: backend
+        run: uv sync --frozen
+      - name: Ruff
+        run: make lint-back
+      - name: Pytest
+        run: make test-back
+      - name: Production settings (check --deploy)
+        working-directory: backend
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.prod
+          DJANGO_ALLOWED_HOSTS: orchidee.example.org
+          DJANGO_CSRF_TRUSTED_ORIGINS: https://orchidee.example.org
+        run: |
+          DJANGO_SECRET_KEY="$(openssl rand -hex 40)" \
+            uv run --frozen python manage.py check --deploy --fail-level WARNING
+
+  migrations:
+    name: Backend — no missing migration
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17.12-trixie
+        env:
+          POSTGRES_DB: orchidee
+          POSTGRES_USER: orchidee
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready --username orchidee --dbname orchidee"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: makemigrations --check
+        working-directory: backend
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.test
+        run: uv run --frozen python manage.py makemigrations --check --dry-run
+
+  backend-audit:
+    name: Backend — pip-audit
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: pip-audit
+        working-directory: backend
+        run: |
+          uv export --quiet --frozen --no-emit-project --format requirements-txt \
+            --output-file "$RUNNER_TEMP/requirements-audit.txt"
+          uv run --frozen pip-audit --strict --require-hashes --disable-pip \
+            -r "$RUNNER_TEMP/requirements-audit.txt"
+
+  docker-api:
+    name: Backend — API Docker image
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the production image
+        run: docker build --target prod --tag orchidee-api:ci backend
+
+  frontend:
+    name: Frontend — ESLint, Prettier, API types, Vitest, build
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: Prettier
+        run: npm run format:check
+      - name: API types (tsc --noEmit, checkJs on src/api)
+        run: npm run check:api
+      - name: Vitest
+        run: npm run test
+      - name: Build
+        run: npm run build
+
+  frontend-audit:
+    name: Frontend — npm audit
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Shipped dependencies (any vulnerability fails)
+        run: npm audit --omit=dev
+      - name: Development tooling (high and critical fail)
+        run: npm audit --audit-level=high
+
+  schema:
+    name: OpenAPI schema and generated client are up to date
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: |
+          (cd backend && uv sync --frozen)
+          (cd frontend && npm ci)
+      - name: Regenerate
+        run: make schema
+      - name: Fail if anything changed
+        run: |
+          paths=(backend/openapi.yaml frontend/src/api/generated)
+          if [ -n "$(git status --porcelain -- "${paths[@]}")" ]; then
+            git status --short -- "${paths[@]}"
+            git diff -- "${paths[@]}"
+            echo "::error::Schema or generated client out of date: run 'make schema' and commit the result."
+            exit 1
+          fi
+
+  ci-ok:
+    name: CI OK
+    # Single required check for branch protection: skipped jobs count as success.
+    if: always()
+    needs: [changes, backend, migrations, backend-audit, docker-api, frontend, frontend-audit, schema]
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "::error::At least one job ended with: $result"; exit 1 ;;
+            esac
+          done
