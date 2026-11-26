@@ -108,7 +108,7 @@ docker compose --env-file .env -f infra/docker-compose.dev.yml run --rm api pyth
 | `make lint` | Contrôle du style : ruff, ESLint, Prettier, types de l'API (`tsc`) |
 | `make format` | Formate le code : ruff, Prettier |
 | `make test` | Tests : pytest, Vitest |
-| `make schema` | Régénère le schéma OpenAPI (`backend/openapi.yaml`) et le client du front |
+| `make schema` | Régénère le schéma OpenAPI (`backend/openapi.yaml`) et les types de l'API du front |
 | `make audit` | Audit des dépendances : pip-audit, npm audit |
 
 Après tout changement de l'API, lancez `make schema` et committez `backend/openapi.yaml` et `frontend/src/api/generated/` dans la même pull request : la CI échoue sinon.
@@ -126,13 +126,63 @@ Pour que votre éditeur (autocomplétion, ruff) utilise l'environnement Python d
 
 ## Intégration continue
 
-GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) lance sur chaque pull request :
+Le workflow GitHub Actions **CI-Merge** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) se lance sur chaque pull request, avant la fusion : s'il échoue, on corrige avant de fusionner. Il vérifie :
 
 - **Back-end**, si `backend/` change : ruff, pytest (avec PostgreSQL), contrôle des réglages de production (`check --deploy`), migrations manquantes, pip-audit, construction de l'image Docker de l'API ;
 - **Front-end**, si `frontend/` change : ESLint, Prettier, types de l'API, Vitest, build, npm audit ;
-- **Toujours** : vérification que le schéma OpenAPI et le client généré sont à jour.
+- **Toujours** : vérification que le schéma OpenAPI et les types générés pour le front (`frontend/src/api/generated/schema.d.ts`) sont à jour.
 
-Le job **CI OK** regroupe tous les résultats : c'est le contrôle à rendre obligatoire dans la protection de la branche `main`.
+Le job **CI OK** regroupe tous les résultats : c'est le contrôle à rendre obligatoire sur `develop` et `main`. CI-Merge tourne aussi après chaque fusion sur ces deux branches.
+
+## Branches et livraison
+
+### Schéma du flux
+
+```text
+Développement
+  feature/… ──PR, squash──▶ develop ──PR, merge commit──▶ main
+
+Livraison
+  main ── vX.Y.Z-rc.1 ──▶ recette
+   │      (anomalie : correction sur develop, fusion dans main, puis vX.Y.Z-rc.2)
+   │
+   └─ recette validée : release/vX.Y.Z créée depuis le commit de la dernière rc
+                         └── vX.Y.Z (même commit que cette rc) ──▶ production
+
+Correctif urgent
+  vX.Y.(Z-1) ──▶ release/vX.Y.Z ── correction ── vX.Y.Z-rc.N ──▶ recette
+                                                  └── vX.Y.Z (même commit) ──▶ production
+```
+
+### Modes de fusion
+
+| Pull request | Mode de fusion |
+| --- | --- |
+| Branche de travail → `develop` | **Squash** : un commit par tâche |
+| `develop` → `main` | **Merge commit** : jamais de squash, sinon `develop` et `main` divergent et la pull request suivante affiche des conflits et des changements déjà livrés |
+
+### Workflow Release
+
+Le workflow **Release** ([`.github/workflows/release.yml`](.github/workflows/release.yml)) contrôle chaque étiquette et chaque branche de release avec [`.github/scripts/check-release-ref.sh`](.github/scripts/check-release-ref.sh). Si une règle n'est pas respectée, il échoue avec un message qui explique pourquoi.
+
+| Événement | Règle contrôlée | Effet |
+| --- | --- | --- |
+| Étiquette `vX.Y.Z-rc.N` | Posée sur un commit de `main` ; correctif urgent : sur `release/vX.Y.Z` créée depuis l'étiquette `vX.Y.(Z-1)` | Contrôles de CI-Merge, construction de l'image de l'API et du front, déploiement en **recette** |
+| Push sur `release/vX.Y.Z` | Nom au format `release/vX.Y.Z` | Contrôles de CI-Merge et construction |
+| Étiquette `vX.Y.Z` | Posée sur `release/vX.Y.Z`, **sur le même commit** qu'une étiquette `vX.Y.Z-rc.N` existante | Contrôles, construction, déploiement en **production** |
+
+> **Squelette** : les déploiements ne sont pas encore implémentés (étape infra). Ces jobs affichent un avertissement et ne déploient rien.
+
+### Réglages à faire sur GitHub
+
+Un administrateur du dépôt les fait une fois, dans *Settings* :
+
+1. **Protection de `develop` et `main`** (*Rules → Rulesets*) : pull request obligatoire, contrôle **`CI-Merge / CI OK`** obligatoire, pas de push direct.
+2. **Modes de fusion** (*General → Pull Requests*) : autoriser la fusion en **squash** et en **merge commit**.
+3. **Étiquettes `v*`** (*Rules → Rulesets*, cible « Tags ») : ruleset qui réserve la création, la modification et la suppression des étiquettes au Lead dev et au MOE.
+4. **Environnement `production`** (*Environments*) : **relecteurs obligatoires**. Le déploiement attend une validation humaine, même avec la bonne étiquette.
+
+Sur un dépôt privé, les rulesets et les relecteurs obligatoires d'un environnement demandent une offre GitHub payante (Team ou plus).
 
 ## Dépannage
 
