@@ -71,7 +71,7 @@ test-back:
 test-front: frontend/node_modules
 	$(FRONTEND) run test
 
-schema: frontend/node_modules ## Export the OpenAPI schema and regenerate the front-end client
+schema: frontend/node_modules ## Export the OpenAPI schema and regenerate the front-end API types
 	$(BACKEND_RUN) python manage.py spectacular --settings config.settings.test \
 		--validate --fail-on-warn --file openapi.yaml
 	$(FRONTEND) run generate:api
