@@ -1,0 +1,18 @@
+{
+  "//": "Type checking of the API layer against the generated OpenAPI types (npm run check:api). JavaScript only: nothing is compiled or emitted.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "maxNodeModuleJsDepth": 0,
+    "types": []
+  },
+  "include": ["src/api/**/*"]
+}
