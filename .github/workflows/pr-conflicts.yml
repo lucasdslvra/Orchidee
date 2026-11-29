@@ -40,4 +40,12 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PUSHED_BRANCH: ${{ github.ref_name }}
           PUSHED_SHA: ${{ github.sha }}
-        run: bash .github/scripts/check-pr-conflicts.sh
+        run: |
+          script=.github/scripts/check-pr-conflicts.sh
+          # The pull request that adds this workflow runs before the script exists on the
+          # default branch: nothing to check yet.
+          if [ ! -f "$script" ]; then
+            echo "::notice::$script is not on the default branch yet: nothing to check."
+            exit 0
+          fi
+          bash "$script"
