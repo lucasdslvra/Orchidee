@@ -85,6 +85,13 @@ jobs:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
+      - name: uv.lock matches pyproject.toml
+        working-directory: backend
+        run: |
+          if ! uv lock --check; then
+            echo "::error::backend/uv.lock is out of date (often after a merge): run 'make fix-generated' or 'uv lock', then commit it."
+            exit 1
+          fi
       - name: Install dependencies
         working-directory: backend
         run: uv sync --frozen
