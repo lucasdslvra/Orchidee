@@ -1,0 +1,43 @@
+name: PR conflicts
+
+# Flags open pull requests as soon as they conflict with their base branch (Git conflicts
+# and clashing Django migrations), with a label and a comment. Never changes code:
+# see .github/scripts/check-pr-conflicts.sh.
+#   push on a base branch -> checks every open pull request targeting it
+#   pull request update   -> re-checks that pull request (removes the labels once fixed)
+on:
+  push:
+    branches: [develop, main, "release/**"]
+  pull_request:
+    types: [opened, reopened, synchronize]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: pr-conflicts-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check conflicts
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Trusted code only: the script always comes from the default branch.
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          # Kept (read-only) so that the script can fetch pull request heads of this private repo.
+          persist-credentials: true
+      - name: Check open pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PUSHED_BRANCH: ${{ github.ref_name }}
+          PUSHED_SHA: ${{ github.sha }}
+        run: bash .github/scripts/check-pr-conflicts.sh
