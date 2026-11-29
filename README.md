@@ -161,6 +161,8 @@ Correctif urgent
 | Branche de travail → `develop` | **Squash** : un commit par tâche |
 | `develop` → `main` | **Merge commit** : jamais de squash, sinon `develop` et `main` divergent et la pull request suivante affiche des conflits et des changements déjà livrés |
 
+`main` n'accepte que des pull requests venant de `develop`. Le workflow **Main PR source** ([`.github/workflows/main-pr-source.yml`](.github/workflows/main-pr-source.yml)) fait échouer le contrôle obligatoire `Source is develop` pour toute autre branche.
+
 ### Workflow Release
 
 Le workflow **Release** ([`.github/workflows/release.yml`](.github/workflows/release.yml)) contrôle chaque étiquette et chaque branche de release avec [`.github/scripts/check-release-ref.sh`](.github/scripts/check-release-ref.sh). Si une règle n'est pas respectée, il échoue avec un message qui explique pourquoi.
