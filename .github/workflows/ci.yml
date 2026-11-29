@@ -256,11 +256,31 @@ jobs:
             exit 1
           fi
 
+  pre-commit:
+    name: Pre-commit hooks and secret scan
+    # Always runs: local hooks can be skipped (git commit --no-verify), this check cannot.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pre-commit
+        run: pipx install pre-commit==4.7.0
+      - name: Hooks on every file
+        env:
+          # no-commit-to-branch is meant for local commits; Prettier and ESLint run in the
+          # frontend job.
+          SKIP: no-commit-to-branch,prettier,eslint
+        run: pre-commit run --all-files --show-diff-on-failure
+      - name: Secrets in the whole Git history
+        run: pre-commit run gitleaks-history --hook-stage manual
+
   ci-ok:
     name: CI OK
     # Single required check for branch protection: skipped jobs count as success.
     if: always()
-    needs: [changes, backend, migrations, backend-audit, docker-api, frontend, frontend-audit, schema]
+    needs: [changes, backend, migrations, backend-audit, docker-api, frontend, frontend-audit, schema, pre-commit]
     runs-on: ubuntu-24.04
     steps:
       - env:
