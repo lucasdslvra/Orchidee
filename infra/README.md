@@ -16,6 +16,15 @@ Le front tourne sur la machine (`npm run dev`), pas dans un conteneur.
 
 On utilise ce fichier via le Makefile (`make dev`, `make down`, `make logs`), qui lui fournit le fichier `.env` de la racine. Voir le [README principal](../README.md).
 
+## Scripts de développement
+
+| Script | Commande | Rôle |
+| --- | --- | --- |
+| [`scripts/fix-generated.sh`](scripts/fix-generated.sh) | `make fix-generated` | Après un conflit de fusion : régénère les lockfiles, le schéma OpenAPI et les types du front |
+| [`scripts/redo-migrations.sh`](scripts/redo-migrations.sh) | `make redo-migrations` | Refait les migrations Django de la branche par-dessus `develop` |
+
+Voir le [README principal](../README.md), section « Résoudre un conflit ».
+
 ## À venir : recette et production
 
 Une étape ultérieure ajoutera ici :
