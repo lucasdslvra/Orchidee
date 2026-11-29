@@ -110,6 +110,8 @@ docker compose --env-file .env -f infra/docker-compose.dev.yml run --rm api pyth
 | `make test` | Tests : pytest, Vitest |
 | `make schema` | Régénère le schéma OpenAPI (`backend/openapi.yaml`) et les types de l'API du front |
 | `make audit` | Audit des dépendances : pip-audit, npm audit |
+| `make fix-generated` | Après un conflit de fusion : régénère lockfiles, schéma OpenAPI et types du front (voir « Résoudre un conflit ») |
+| `make redo-migrations` | Refait les migrations Django de la branche par-dessus `develop` (voir « Résoudre un conflit ») |
 
 Après tout changement de l'API, lancez `make schema` et committez `backend/openapi.yaml` et `frontend/src/api/generated/` dans la même pull request : la CI échoue sinon.
 
@@ -185,6 +187,56 @@ Un administrateur du dépôt les fait une fois, dans *Settings* :
 4. **Environnement `production`** (*Environments*) : **relecteurs obligatoires**. Le déploiement attend une validation humaine, même avec la bonne étiquette.
 
 Sur un dépôt privé, les rulesets et les relecteurs obligatoires d'un environnement demandent une offre GitHub payante (Team ou plus).
+
+## Résoudre un conflit
+
+### Être prévenu tôt
+
+Le workflow **PR conflicts** ([`.github/workflows/pr-conflicts.yml`](.github/workflows/pr-conflicts.yml)) vérifie les pull requests ouvertes à chaque fusion sur `develop`, `main` ou une branche de release, et à chaque mise à jour d'une pull request. Il ne modifie jamais le code ; il ajoute une étiquette et un commentaire qui explique quoi faire :
+
+| Étiquette | Signification |
+| --- | --- |
+| `conflit` | Git ne peut pas fusionner la pull request dans sa branche cible |
+| `conflit-migration` | La pull request et sa branche cible ont chacune ajouté des migrations à la même app : Git fusionne sans rien dire, mais Django refuserait de migrer (deux migrations « têtes ») |
+
+Les étiquettes disparaissent d'elles-mêmes une fois le problème corrigé. Le plus simple reste d'éviter les conflits : branches courtes, mises à jour souvent avec `develop` (bouton **Update branch** de la pull request).
+
+### Mettre sa branche à jour
+
+```bash
+git fetch origin
+git merge origin/develop
+```
+
+Puis, selon les fichiers en conflit :
+
+| Fichier en conflit | Que faire |
+| --- | --- |
+| Code, `package.json`, `pyproject.toml` | Résoudre à la main, en gardant les changements des deux côtés quand c'est possible |
+| `frontend/package-lock.json`, `backend/uv.lock` | **Ne jamais les corriger à la main** : une fois le reste résolu, lancer `make fix-generated` |
+| `backend/openapi.yaml`, `frontend/src/api/generated/schema.d.ts` | Idem : `make fix-generated` les régénère |
+| Migrations Django (étiquette `conflit-migration`) | `make redo-migrations` |
+
+### `make fix-generated` : lockfiles, schéma et types
+
+À lancer une fois les conflits de code résolus (le script refuse sinon). Pour chaque fichier généré en conflit :
+
+- les lockfiles repartent de la version de `develop` et sont recalculés à partir de vos `package.json` et `pyproject.toml` (en respectant la règle des deux semaines) ;
+- le schéma OpenAPI et les types du front sont réexportés (`make schema`).
+
+Les fichiers régénérés sont ajoutés à l'index ; il reste à relire (`git diff --cached`) puis à terminer la fusion (`git commit`). Pour une autre base que `develop` : `make fix-generated BASE=origin/main`.
+
+La CI vérifie de son côté que les lockfiles correspondent aux manifestes (`npm ci`, `uv lock --check`) : un lockfile mal fusionné ne passe pas.
+
+### `make redo-migrations` : migrations en conflit
+
+Les conventions interdisent `makemigrations --merge` : on refait ses migrations par-dessus celles de `develop`.
+
+1. Mettre la branche à jour : `git fetch origin && git merge origin/develop` (le script refuse tant que ce n'est pas fait).
+2. `make redo-migrations` : supprime les migrations ajoutées par la branche et les régénère pour les mêmes apps, à la suite des migrations de `develop`.
+3. Relire les nouvelles migrations, puis les committer.
+
+Une migration de données écrite à la main (`RunPython`, `RunSQL`) n'est jamais supprimée : le script s'arrête et demande de la renuméroter à la main (renommer le fichier et mettre à jour ses `dependencies`).
 
 ## Dépannage
 
