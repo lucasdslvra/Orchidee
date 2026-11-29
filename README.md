@@ -24,8 +24,21 @@ L'application traite des **données personnelles de mineurs**. Avant toute contr
 | Docker et Docker Compose v2 | Docker Engine 24 ou plus, ou Docker Desktop | PostgreSQL, API et worker |
 | **Node.js** | **24** (version exacte dans [`.nvmrc`](.nvmrc)) | Front-end |
 | make | GNU Make | Commandes communes |
+| **pre-commit** | **4.7.0**, installé avec pipx | Hooks Git : détection des secrets et contrôles avant chaque commit et chaque push |
 
-Python n'est **pas** nécessaire sur la machine : les commandes du back-end s'exécutent dans le conteneur de l'API.
+Python 3 n'est utile que pour `pre-commit` (pipx l'utilise) : les commandes du back-end s'exécutent dans le conteneur de l'API.
+
+### Installer pre-commit
+
+1. Installez pipx : `sudo dnf install pipx` (Fedora), `sudo apt install pipx` (Ubuntu, WSL) ou `brew install pipx` (macOS), puis `pipx ensurepath` et ouvrez un nouveau terminal.
+2. Installez la version du projet :
+
+   ```bash
+   pipx install pre-commit==4.7.0
+   pre-commit --version
+   ```
+
+Les hooks eux-mêmes sont installés par `make install` (ou `make hooks`), voir « Hooks Git ».
 
 ### Installer Node 24 avec nvm
 
@@ -58,7 +71,7 @@ git clone <url-du-depot> orchidee
 cd orchidee
 cp .env.example .env     # valeurs de développement, à ne jamais committer
 nvm install && nvm use   # Node 24
-make install             # construit les images Docker et installe les dépendances du front
+make install             # images Docker, dépendances du front et hooks Git
 ```
 
 Le fichier `.env` créé convient tel quel au développement local. Chaque variable est expliquée dans [`.env.example`](.env.example).
@@ -110,10 +123,26 @@ docker compose --env-file .env -f infra/docker-compose.dev.yml run --rm api pyth
 | `make test` | Tests : pytest, Vitest |
 | `make schema` | Régénère le schéma OpenAPI (`backend/openapi.yaml`) et les types de l'API du front |
 | `make audit` | Audit des dépendances : pip-audit, npm audit |
+| `make hooks` | Installe les hooks Git (déjà fait par `make install`) |
 | `make fix-generated` | Après un conflit de fusion : régénère lockfiles, schéma OpenAPI et types du front (voir « Résoudre un conflit ») |
 | `make redo-migrations` | Refait les migrations Django de la branche par-dessus `develop` (voir « Résoudre un conflit ») |
 
 Après tout changement de l'API, lancez `make schema` et committez `backend/openapi.yaml` et `frontend/src/api/generated/` dans la même pull request : la CI échoue sinon.
+
+## Hooks Git
+
+`make install` (ou `make hooks`) installe les hooks définis dans [`.pre-commit-config.yaml`](.pre-commit-config.yaml). Ils tournent tout seuls :
+
+| Moment | Contrôles |
+| --- | --- |
+| Avant chaque **commit** | **Secrets** (gitleaks, sur les changements indexés) ; marqueurs de conflit oubliés ; commit direct sur `develop` ou `main` interdit ; fichiers de plus de 1 Mo ; YAML, JSON et TOML valides ; espaces et fins de ligne ; ruff (back) ; Prettier et ESLint (front) |
+| Avant chaque **push** | **Secrets dans tous les commits poussés**, y compris ceux faits avec `--no-verify` |
+
+Les hooks qui corrigent (ruff, Prettier, espaces) modifient les fichiers et arrêtent le commit : relisez, ajoutez les corrections (`git add`) et recommitez. La première installation prend environ une minute (gitleaks est compilé une fois pour toutes).
+
+**Ne contournez pas les hooks** (`--no-verify`) : CI-Merge relance les mêmes contrôles et scanne **tout l'historique** à la recherche de secrets ; une pull request qui échoue ne peut pas être fusionnée. Un secret détecté après un push est considéré comme compromis (CONVENTIONS.md §6) : il faut le révoquer et le remplacer, supprimer le commit ne suffit pas.
+
+Pour lancer tous les contrôles à la main : `pre-commit run --all-files`.
 
 ## Dépendances
 
@@ -132,7 +161,8 @@ Le workflow GitHub Actions **CI-Merge** ([`.github/workflows/ci.yml`](.github/wo
 
 - **Back-end**, si `backend/` change : ruff, pytest (avec PostgreSQL), contrôle des réglages de production (`check --deploy`), migrations manquantes, pip-audit, construction de l'image Docker de l'API ;
 - **Front-end**, si `frontend/` change : ESLint, Prettier, types de l'API, Vitest, build, npm audit ;
-- **Toujours** : vérification que le schéma OpenAPI et les types générés pour le front (`frontend/src/api/generated/schema.d.ts`) sont à jour.
+- **Toujours** : vérification que le schéma OpenAPI et les types générés pour le front (`frontend/src/api/generated/schema.d.ts`) sont à jour ;
+- **Toujours** : les hooks pre-commit sur tous les fichiers et la recherche de secrets dans tout l'historique Git (voir « Hooks Git »).
 
 Le job **CI OK** regroupe tous les résultats : c'est le contrôle à rendre obligatoire sur `develop` et `main`. CI-Merge tourne aussi après chaque fusion sur ces deux branches.
 
