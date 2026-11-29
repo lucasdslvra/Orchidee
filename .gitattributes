@@ -1,0 +1,10 @@
+# Line endings normalised to LF in the repository, whatever the contributor's system
+# (Windows included): avoids whole-file conflicts caused by CRLF.
+* text=auto eol=lf
+
+# Generated files: collapsed in pull request diffs. On a conflict, they are regenerated
+# with `make fix-generated`, never merged by hand (README, "Résoudre un conflit").
+frontend/package-lock.json linguist-generated=true
+backend/uv.lock linguist-generated=true
+backend/openapi.yaml linguist-generated=true
+frontend/src/api/generated/** linguist-generated=true
