@@ -16,10 +16,10 @@ export HOST_GID := $(shell id -g)
 
 .PHONY: help check-env install dev down logs \
 	lint lint-back lint-front format format-back format-front \
-	test test-back test-front schema audit
+	test test-back test-front schema audit fix-generated redo-migrations
 
 help: ## Show available commands
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
 
 check-env:
 	@test -f .env || { echo "Missing .env file: run 'cp .env.example .env' (see README.md)."; exit 1; }
@@ -82,3 +82,9 @@ audit: frontend/node_modules ## Audit dependencies (pip-audit, npm audit)
 		&& pip-audit --strict --require-hashes --disable-pip -r /tmp/requirements-audit.txt"
 	cd frontend && npm audit --omit=dev
 	cd frontend && npm audit --audit-level=high
+
+fix-generated: ## After a merge conflict: regenerate lockfiles, OpenAPI schema and API types
+	BACKEND_RUN='$(BACKEND_RUN)' bash infra/scripts/fix-generated.sh
+
+redo-migrations: ## Redo this branch's migrations on top of develop (after updating the branch)
+	BACKEND_RUN='$(BACKEND_RUN)' bash infra/scripts/redo-migrations.sh
