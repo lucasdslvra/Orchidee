@@ -28,6 +28,27 @@ L'application traite des **données personnelles de mineurs**. Avant toute contr
 
 Python 3 n'est utile que pour `pre-commit` (pipx l'utilise) : les commandes du back-end s'exécutent dans le conteneur de l'API.
 
+### Installation automatique
+
+Sur Fedora, Ubuntu, Debian (WSL 2 compris) et macOS avec Homebrew, un script installe tout ce qui manque, puis le projet (`make install`) :
+
+```bash
+bash infra/scripts/setup.sh           # ou make setup, si make est déjà installé
+bash infra/scripts/setup.sh --check   # indique seulement ce qui manque, sans rien installer
+```
+
+Il ne touche pas à ce qui est déjà installé à la bonne version et peut être relancé sans risque. Il demande le mot de passe `sudo` pour les paquets du système. Lancez-le avec votre utilisateur, pas avec `sudo`. En détail, il :
+
+- installe `git`, `make`, `curl` et `pipx` avec le gestionnaire de paquets du système ;
+- installe pre-commit 4.7.0 avec pipx ;
+- installe nvm (version épinglée) et le Node de `.nvmrc`, et fait charger nvm par le fichier de démarrage de votre shell (`~/.zshrc` ou `~/.bashrc`) ;
+- installe Docker Engine et Compose depuis le dépôt officiel de Docker s'il n'y a aucun Docker sur un Linux natif, puis vous ajoute au groupe `docker`. Si Docker Desktop est installé mais arrêté, il le démarre ;
+- crée `.env` à partir de `.env.example` s'il n'existe pas, puis lance `make install`.
+
+Ce qu'il ne peut pas faire seul est listé à la fin, par exemple installer Docker Desktop sur macOS ou WSL, ou se reconnecter après l'ajout au groupe `docker`. Faites-le, puis relancez le script.
+
+Les sections suivantes décrivent l'installation à la main.
+
 ### Installer pre-commit
 
 1. Installez pipx : `sudo dnf install pipx` (Fedora), `sudo apt install pipx` (Ubuntu, WSL) ou `brew install pipx` (macOS), puis `pipx ensurepath` et ouvrez un nouveau terminal.
@@ -61,7 +82,7 @@ Pensez à refaire `nvm use` dans chaque nouveau terminal (ou configurez votre sh
 - **macOS** : installez [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/). `make` et `git` sont fournis par les outils en ligne de commande Xcode (`xcode-select --install`).
 - **Windows** : travaillez **dans WSL 2** (Ubuntu conseillé).
   1. Installez WSL 2 (`wsl --install` dans PowerShell en administrateur), puis Docker Desktop avec l'intégration WSL activée pour votre distribution.
-  2. Dans le terminal Ubuntu : `sudo apt install make git`, puis nvm et Node 24 comme ci-dessus.
+  2. Dans le terminal Ubuntu : `bash infra/scripts/setup.sh`, ou à la main : `sudo apt install make git`, puis nvm et Node 24 comme ci-dessus.
   3. **Clonez le dépôt dans le système de fichiers Linux** (par exemple `~/projets/`), pas dans `/mnt/c/` : le rechargement automatique et les performances en dépendent.
 
 ## Installation
@@ -69,6 +90,12 @@ Pensez à refaire `nvm use` dans chaque nouveau terminal (ou configurez votre sh
 ```bash
 git clone <url-du-depot> orchidee
 cd orchidee
+bash infra/scripts/setup.sh   # prérequis, .env, puis make install (voir « Installation automatique »)
+```
+
+Ou, si les prérequis sont déjà installés :
+
+```bash
 cp .env.example .env     # valeurs de développement, à ne jamais committer
 nvm install && nvm use   # Node 24
 make install             # images Docker, dépendances du front et hooks Git
@@ -114,6 +141,7 @@ docker compose --env-file .env -f infra/docker-compose.dev.yml run --rm api pyth
 | Commande | Effet |
 | --- | --- |
 | `make help` | Liste les commandes |
+| `make setup` | Installe les prérequis (Docker, Node avec nvm, pre-commit), puis lance `make install` |
 | `make install` | Construit les images et installe les dépendances du front |
 | `make dev` | Lance l'environnement de développement complet |
 | `make down` | Arrête les conteneurs de développement |
