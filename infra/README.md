@@ -20,6 +20,7 @@ On utilise ce fichier via le Makefile (`make dev`, `make down`, `make logs`), qu
 
 | Script | Commande | Rôle |
 | --- | --- | --- |
+| [`scripts/setup.sh`](scripts/setup.sh) | `make setup` | Installe les prérequis (Linux, macOS, WSL), puis le projet |
 | [`scripts/fix-generated.sh`](scripts/fix-generated.sh) | `make fix-generated` | Après un conflit de fusion : régénère les lockfiles, le schéma OpenAPI et les types du front |
 | [`scripts/redo-migrations.sh`](scripts/redo-migrations.sh) | `make redo-migrations` | Refait les migrations Django de la branche par-dessus `develop` |
 

@@ -14,7 +14,7 @@ FRONTEND := npm --prefix frontend
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
 
-.PHONY: help check-env install dev down logs \
+.PHONY: help check-env setup install dev down logs \
 	lint lint-back lint-front format format-back format-front \
 	test test-back test-front schema audit fix-generated redo-migrations hooks
 
@@ -27,6 +27,9 @@ check-env:
 frontend/node_modules: frontend/package-lock.json
 	$(FRONTEND) ci
 	@touch $@
+
+setup: ## Install the prerequisites (Docker, Node via nvm, pre-commit), then run make install
+	bash infra/scripts/setup.sh
 
 install: check-env frontend/node_modules hooks ## Build the images, install front-end dependencies and Git hooks
 	$(COMPOSE) build
