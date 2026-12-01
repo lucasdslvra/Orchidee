@@ -15,3 +15,4 @@ Une décision structurante fait l'objet d'un fichier numéroté `decisions/NNNN-
 | N° | Titre | Statut |
 | --- | --- | --- |
 | [0001](decisions/0001-socle-technique.md) | Socle technique de l'étape 1 | Acceptée |
+| [0002](decisions/0002-windows-powershell.md) | Développement sous Windows en PowerShell | Proposée |
