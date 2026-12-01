@@ -37,7 +37,7 @@ bash infra/scripts/setup.sh           # ou make setup, si make est déjà instal
 bash infra/scripts/setup.sh --check   # indique seulement ce qui manque, sans rien installer
 ```
 
-Il ne touche pas à ce qui est déjà installé à la bonne version et peut être relancé sans risque. Il demande le mot de passe `sudo` pour les paquets du système. Lancez-le avec votre utilisateur, pas avec `sudo`. En détail, il :
+Il ne touche pas à ce qui est déjà installé à la bonne version et peut être relancé sans risque. Sous Linux, il demande le mot de passe `sudo` pour les paquets du système. Lancez-le avec votre utilisateur, pas avec `sudo`. En détail, il :
 
 - installe `git`, `make`, `curl` et `pipx` avec le gestionnaire de paquets du système ;
 - installe pre-commit 4.7.0 avec pipx ;
@@ -46,6 +46,13 @@ Il ne touche pas à ce qui est déjà installé à la bonne version et peut êtr
 - crée `.env` à partir de `.env.example` s'il n'existe pas, puis lance `make install`.
 
 Ce qu'il ne peut pas faire seul est listé à la fin, par exemple installer Docker Desktop sur macOS ou WSL, ou se reconnecter après l'ajout au groupe `docker`. Faites-le, puis relancez le script.
+
+**Sous macOS**, deux outils doivent être présents. S'il en manque un, le script s'arrête et vous dit quoi faire :
+
+- les outils en ligne de commande Xcode, qui fournissent `git` et `make` : s'ils manquent, le script ouvre leur fenêtre d'installation ; terminez-la, puis relancez le script ;
+- [Homebrew](https://brew.sh), qui sert à installer `pipx`.
+
+Docker Desktop s'installe à la main ([documentation Docker](https://docs.docker.com/desktop/setup/install/mac-install/)), dans la version qui correspond à votre processeur (Apple Silicon ou Intel). S'il est installé mais arrêté, le script le démarre. Les images Docker du projet existent pour les Mac Apple Silicon. Le script fonctionne avec le bash 3.2 livré par macOS, sans `sudo`. Il fait charger nvm par `~/.zshrc`, zsh étant le shell par défaut de macOS.
 
 **Sous Windows (PowerShell)**, l'équivalent est `infra\scripts\setup.ps1`. Lancez-le depuis PowerShell, à la racine du dépôt :
 
