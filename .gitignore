@@ -29,3 +29,8 @@ npm-debug.log*
 *.swp
 .DS_Store
 Thumbs.db
+
+# AI coding assistants: personal settings and caches (shared settings may be committed, see AGENTS.md)
+.claude/settings.local.json
+.aider*
+!.aiderignore
