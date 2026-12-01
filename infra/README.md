@@ -21,8 +21,11 @@ On utilise ce fichier via le Makefile (`make dev`, `make down`, `make logs`), qu
 | Script | Commande | Rôle |
 | --- | --- | --- |
 | [`scripts/setup.sh`](scripts/setup.sh) | `make setup` | Installe les prérequis (Linux, macOS, WSL), puis le projet |
+| [`scripts/setup.ps1`](scripts/setup.ps1) | `.\make.ps1 setup` | Même chose sous Windows, en PowerShell |
 | [`scripts/fix-generated.sh`](scripts/fix-generated.sh) | `make fix-generated` | Après un conflit de fusion : régénère les lockfiles, le schéma OpenAPI et les types du front |
 | [`scripts/redo-migrations.sh`](scripts/redo-migrations.sh) | `make redo-migrations` | Refait les migrations Django de la branche par-dessus `develop` |
+
+Sous Windows, [`make.ps1`](../make.ps1) reprend les cibles du Makefile ; `fix-generated` et `redo-migrations` y sont réécrits en PowerShell. Un changement de l'un de ces scripts se reporte dans `make.ps1`.
 
 Voir le [README principal](../README.md), section « Résoudre un conflit ».
 

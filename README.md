@@ -47,6 +47,23 @@ Il ne touche pas à ce qui est déjà installé à la bonne version et peut êtr
 
 Ce qu'il ne peut pas faire seul est listé à la fin, par exemple installer Docker Desktop sur macOS ou WSL, ou se reconnecter après l'ajout au groupe `docker`. Faites-le, puis relancez le script.
 
+**Sous Windows (PowerShell)**, l'équivalent est `infra\scripts\setup.ps1`. Lancez-le depuis PowerShell, à la racine du dépôt :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File infra\scripts\setup.ps1          # ou .\make.ps1 setup
+powershell -ExecutionPolicy Bypass -File infra\scripts\setup.ps1 -Check   # indique seulement ce qui manque
+```
+
+L'option `-ExecutionPolicy Bypass` n'est nécessaire que la première fois. Le script :
+
+- autorise les scripts locaux pour votre utilisateur (stratégie d'exécution `RemoteSigned`), sans quoi `make.ps1` ne peut pas s'exécuter ;
+- installe Git, fnm, uv et Docker Desktop avec winget ;
+- installe le Node de `.nvmrc` avec fnm, et fait charger fnm par votre profil PowerShell : Node 24 s'active tout seul à l'entrée du dossier ;
+- installe pre-commit 4.7.0 avec uv, qui télécharge lui-même Python ;
+- démarre Docker Desktop s'il est arrêté, crée `.env` à partir de `.env.example`, puis lance `.\make.ps1 install`.
+
+Windows peut demander une validation administrateur (UAC) pendant l'installation de Git et de Docker Desktop. Si WSL 2 manque, Docker Desktop ne peut pas fonctionner : le script vous demande de l'installer en administrateur (`wsl --install --no-distribution`), puis de redémarrer.
+
 Les sections suivantes décrivent l'installation à la main.
 
 ### Installer pre-commit
@@ -80,10 +97,12 @@ Pensez à refaire `nvm use` dans chaque nouveau terminal (ou configurez votre sh
 
 - **Linux** : installez Docker Engine et le plugin Compose depuis la [documentation Docker](https://docs.docker.com/engine/install/), puis ajoutez votre utilisateur au groupe `docker` (ou utilisez Docker Desktop).
 - **macOS** : installez [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/). `make` et `git` sont fournis par les outils en ligne de commande Xcode (`xcode-select --install`).
-- **Windows** : travaillez **dans WSL 2** (Ubuntu conseillé).
-  1. Installez WSL 2 (`wsl --install` dans PowerShell en administrateur), puis Docker Desktop avec l'intégration WSL activée pour votre distribution.
-  2. Dans le terminal Ubuntu : `bash infra/scripts/setup.sh`, ou à la main : `sudo apt install make git`, puis nvm et Node 24 comme ci-dessus.
-  3. **Clonez le dépôt dans le système de fichiers Linux** (par exemple `~/projets/`), pas dans `/mnt/c/` : le rechargement automatique et les performances en dépendent.
+- **Windows**, au choix :
+  - **PowerShell** : utilisez `infra\scripts\setup.ps1` (voir « Installation automatique »), puis `.\make.ps1` à la place de `make`. make, bash et WSL ne servent pas directement : Docker Desktop utilise WSL 2 en arrière-plan, sans que vous ayez à y travailler. Clonez le dépôt **hors de OneDrive** (par exemple `C:\Users\<vous>\projets\`) : la synchronisation bloque `node_modules`. Le code du back-end est lu depuis le disque Windows par le conteneur, ce qui ralentit un peu le rechargement automatique de l'API.
+  - **WSL 2** (plus rapide pour le back-end) :
+    1. Installez WSL 2 (`wsl --install` dans PowerShell en administrateur), puis Docker Desktop avec l'intégration WSL activée pour votre distribution.
+    2. Dans le terminal Ubuntu : `bash infra/scripts/setup.sh`, ou à la main : `sudo apt install make git`, puis nvm et Node 24 comme ci-dessus.
+    3. **Clonez le dépôt dans le système de fichiers Linux** (par exemple `~/projets/`), pas dans `/mnt/c/` : le rechargement automatique et les performances en dépendent.
 
 ## Installation
 
@@ -91,6 +110,14 @@ Pensez à refaire `nvm use` dans chaque nouveau terminal (ou configurez votre sh
 git clone <url-du-depot> orchidee
 cd orchidee
 bash infra/scripts/setup.sh   # prérequis, .env, puis make install (voir « Installation automatique »)
+```
+
+Sous Windows (PowerShell) :
+
+```powershell
+git clone <url-du-depot> orchidee
+cd orchidee
+powershell -ExecutionPolicy Bypass -File infra\scripts\setup.ps1
 ```
 
 Ou, si les prérequis sont déjà installés :
@@ -138,10 +165,12 @@ docker compose --env-file .env -f infra/docker-compose.dev.yml run --rm api pyth
 
 ## Commandes
 
+Sous Windows (PowerShell), remplacez `make <commande>` par `.\make.ps1 <commande>` : mêmes commandes, même effet. Pour `fix-generated` et `redo-migrations`, une autre base se passe avec `-Base origin/main`.
+
 | Commande | Effet |
 | --- | --- |
 | `make help` | Liste les commandes |
-| `make setup` | Installe les prérequis (Docker, Node avec nvm, pre-commit), puis lance `make install` |
+| `make setup` | Installe les prérequis (Docker, Node avec nvm, ou fnm sous Windows, pre-commit), puis lance `make install` |
 | `make install` | Construit les images et installe les dépendances du front |
 | `make dev` | Lance l'environnement de développement complet |
 | `make down` | Arrête les conteneurs de développement |
@@ -299,7 +328,8 @@ Une migration de données écrite à la main (`RunPython`, `RunSQL`) n'est jamai
 ## Dépannage
 
 - **`Missing .env file`** : lancez `cp .env.example .env`.
-- **`EBADENGINE` pendant `npm ci`** : la version de Node n'est pas la bonne ; lancez `nvm use` à la racine du dépôt.
+- **`EBADENGINE` pendant `npm ci`** : la version de Node n'est pas la bonne ; lancez `nvm use` à la racine du dépôt (Windows : `fnm use`).
+- **Windows : « l'exécution de scripts est désactivée sur ce système »** : la stratégie d'exécution bloque `make.ps1`. Lancez une fois `powershell -ExecutionPolicy Bypass -File infra\scripts\setup.ps1`, qui l'autorise pour votre utilisateur. Si votre organisation l'impose, le script vous le dit : voyez avec le service informatique.
 - **Port 8000 ou 5173 déjà utilisé** : arrêtez le service qui l'occupe, ou un ancien `make dev` resté ouvert.
 - **Fichiers appartenant à `root` dans `backend/`** : les conteneurs utilisent votre identifiant (`HOST_UID`, fourni par le Makefile). Lancez les commandes Docker via `make` plutôt qu'à la main.
 

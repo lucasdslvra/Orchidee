@@ -1,5 +1,8 @@
 # Common commands of L'Orchidée. See README.md.
 #
+# make.ps1 has the same targets for Windows (PowerShell): change both together
+# (docs/decisions/0002-windows-powershell.md).
+#
 # Backend commands run in the api container by default, so no local Python is needed.
 # The CI runs them natively with uv by overriding BACKEND_RUN:
 #   make lint-back BACKEND_RUN="cd backend && uv run --frozen"
