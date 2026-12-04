@@ -26,7 +26,7 @@ Instructions pour les assistants de code (Claude Code, Codex, Cursor, Copilot, G
 ## Commentaires
 
 - **Le code est commenté**, partout où il ne se comprend pas d'une simple lecture : intention, règle métier, contrainte de sécurité, choix non évident, cas limite.
-- **Succinct** : une ou deux lignes, en anglais, qui disent **pourquoi** plutôt que quoi. Pas de gros pavé : un commentaire qui s'allonge est le signe qu'il faut renommer ou découper le code.
+- **Succinct** : une ou deux lignes, en français, qui disent **pourquoi** plutôt que quoi. Pas de gros pavé : un commentaire qui s'allonge est le signe qu'il faut renommer ou découper le code.
 - Pas de commentaire qui paraphrase le code (`# increment counter`), pas d'en-tête décoratif, pas d'historique des modifications (« modifié pour… », « ajouté par… ») : Git le garde.
 - Docstring sur les fonctions publiques des services : une ligne de résumé, quelques lignes au plus.
 - Pas de code commenté laissé en place.

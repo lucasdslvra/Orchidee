@@ -46,6 +46,8 @@ COPY . .
 ENV DJANGO_SETTINGS_MODULE=config.settings.prod
 # collectstatic only needs settings to load: build-time placeholders, never reused at runtime.
 RUN DJANGO_SECRET_KEY=collectstatic-build-only \
+    DJANGO_FIELD_ENCRYPTION_KEY=collectstatic-build-only-encryption \
+    DJANGO_FIELD_HMAC_KEY=collectstatic-build-only-hmac \
     DJANGO_ALLOWED_HOSTS=localhost \
     DJANGO_CSRF_TRUSTED_ORIGINS=https://localhost \
     POSTGRES_DB=build POSTGRES_USER=build POSTGRES_PASSWORD=build \

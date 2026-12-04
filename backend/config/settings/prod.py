@@ -9,6 +9,18 @@ SECRET_KEY = env.str("DJANGO_SECRET_KEY")
 if SECRET_KEY.startswith("change-me"):
     raise ImproperlyConfigured("DJANGO_SECRET_KEY still holds the placeholder from .env.example.")
 
+FIELD_ENCRYPTION_KEY = env.str("DJANGO_FIELD_ENCRYPTION_KEY")
+FIELD_HMAC_KEY = env.str("DJANGO_FIELD_HMAC_KEY")
+for name, value in [
+    ("DJANGO_FIELD_ENCRYPTION_KEY", FIELD_ENCRYPTION_KEY),
+    ("DJANGO_FIELD_HMAC_KEY", FIELD_HMAC_KEY),
+]:
+    if value.startswith("change-me"):
+        raise ImproperlyConfigured(f"{name} still holds the placeholder from .env.example.")
+# Une seule clé pour les deux usages : sa fuite exposerait à la fois les données et les empreintes.
+if FIELD_ENCRYPTION_KEY == FIELD_HMAC_KEY:
+    raise ImproperlyConfigured("DJANGO_FIELD_ENCRYPTION_KEY and DJANGO_FIELD_HMAC_KEY must differ.")
+
 # Never read from the environment: debug pages would expose personal data.
 DEBUG = False
 

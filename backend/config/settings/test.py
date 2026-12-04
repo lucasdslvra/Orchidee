@@ -5,6 +5,8 @@ from .base import Q_CLUSTER
 
 # Not a secret: only used by tests, never by a deployed instance.
 SECRET_KEY = "test-only-insecure-key"  # noqa: S105
+FIELD_ENCRYPTION_KEY = "test-only-field-encryption-key"
+FIELD_HMAC_KEY = "test-only-field-hmac-key"
 DEBUG = False
 ALLOWED_HOSTS = ["testserver", "localhost"]
 
