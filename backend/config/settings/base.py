@@ -33,10 +33,15 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    # Extension pg_trgm et index GIN de la recherche de doublons (MLD v10).
+    "django.contrib.postgres",
     "rest_framework",
     "drf_spectacular",
     "drf_spectacular_sidecar",
     "django_q",
+    # Charge le rules.py de chaque app.
+    "rules.apps.AutodiscoverRulesConfig",
+    "simple_history",
     *LOCAL_APPS,
 ]
 
@@ -46,6 +51,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Renseigne l'auteur des modifications dans l'historique.
+    "simple_history.middleware.HistoryRequestMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -82,6 +89,19 @@ DATABASES = {
 }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# --- Comptes et droits ------------------------------------------------------------------
+# Le compte de connexion est fusionné dans la personne (MLD v10).
+AUTH_USER_MODEL = "people.Person"
+AUTHENTICATION_BACKENDS = [
+    "rules.permissions.ObjectPermissionBackend",
+    "apps.accounts.backends.EmailBackend",
+]
+
+# Clés des champs protégés (shared.crypto), lues par dev.py et prod.py. Deux clés
+# distinctes : la fuite de la clé HMAC ne permet pas de déchiffrer.
+FIELD_ENCRYPTION_KEY = ""
+FIELD_HMAC_KEY = ""
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

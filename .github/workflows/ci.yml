@@ -107,6 +107,8 @@ jobs:
           DJANGO_CSRF_TRUSTED_ORIGINS: https://orchidee.example.org
         run: |
           DJANGO_SECRET_KEY="$(openssl rand -hex 40)" \
+          DJANGO_FIELD_ENCRYPTION_KEY="$(openssl rand -hex 40)" \
+          DJANGO_FIELD_HMAC_KEY="$(openssl rand -hex 40)" \
             uv run --frozen python manage.py check --deploy --fail-level WARNING
 
   migrations:
